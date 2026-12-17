@@ -15,8 +15,16 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str = "change-me-in-production"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    RESET_TOKEN_EXPIRE_MINUTES: int = 30
 
     FRONTEND_URL: str = "http://localhost:5173"
+
+    # SMTP settings (Gmail App Password or Brevo fallback)
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
 
     # Seed settings (read from environment; never hardcode production secrets)
     SUPER_ADMIN_NAME: str = "Super Admin"

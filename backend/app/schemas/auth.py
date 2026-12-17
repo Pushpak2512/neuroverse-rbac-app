@@ -62,6 +62,70 @@ class LoginRequest(BaseModel):
         return value
 
 
+class ForgotPasswordRequest(BaseModel):
+    """Payload requesting a password reset email."""
+
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: EmailStr) -> str:
+        return str(value).strip().lower()
+
+
+class ResetPasswordRequest(BaseModel):
+    """Payload to reset password using a single-use email token."""
+
+    token: str
+    new_password: str
+    confirm_password: str
+
+    @field_validator("token")
+    @classmethod
+    def validate_token_non_empty(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Reset token is required.")
+        return cleaned
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        return validate_password_strength(value)
+
+    @model_validator(mode="after")
+    def validate_passwords_match(self) -> "ResetPasswordRequest":
+        if self.new_password != self.confirm_password:
+            raise ValueError("New password and confirm password do not match.")
+        return self
+
+
+class ChangePasswordRequest(BaseModel):
+    """Payload for an authenticated user changing their own password."""
+
+    current_password: str
+    new_password: str
+    confirm_password: str
+
+    @field_validator("current_password")
+    @classmethod
+    def validate_current_password(cls, value: str) -> str:
+        if not value:
+            raise ValueError("Current password is required.")
+        return value
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        return validate_password_strength(value)
+
+    @model_validator(mode="after")
+    def validate_passwords_match(self) -> "ChangePasswordRequest":
+        if self.new_password != self.confirm_password:
+            raise ValueError("New password and confirm password do not match.")
+        return self
+
+
 class UserMeResponse(BaseModel):
     """Authenticated user representation including effective RBAC roles and permissions."""
 

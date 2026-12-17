@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select, update
@@ -6,6 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import build_user_me, get_current_user
 from app.core.config import Settings, get_settings
+from app.core.email import EmailSender, get_email_sender
+from app.core.rate_limit import limiter
 from app.core.security import (
     as_utc,
     create_access_token,
@@ -15,17 +18,23 @@ from app.core.security import (
     verify_password,
 )
 from app.db.session import get_db
+from app.models.password_reset import PasswordReset
 from app.models.refresh_token import RefreshToken
 from app.models.role import Role
 from app.models.user import User
 from app.schemas.auth import (
+    ChangePasswordRequest,
+    ForgotPasswordRequest,
     LoginRequest,
     RegisterRequest,
     RegisterResponse,
+    ResetPasswordRequest,
     TokenResponse,
     UserMeResponse,
 )
 from app.schemas.common import MessageResponse
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -122,7 +131,9 @@ def register(
 
 
 @router.post("/login", response_model=TokenResponse)
+@limiter.limit("10/minute")
 def login(
+    request: Request,
     payload: LoginRequest,
     response: Response,
     db: Session = Depends(get_db),
@@ -268,3 +279,129 @@ def logout(
 def get_me(current_user: User = Depends(get_current_user)) -> UserMeResponse:
     """Return the authenticated active user's profile, roles, and permissions."""
     return build_user_me(current_user)
+
+
+@router.post("/forgot-password", response_model=MessageResponse)
+@limiter.limit("5/minute")
+def forgot_password(
+    request: Request,
+    payload: ForgotPasswordRequest,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    email_sender: EmailSender = Depends(get_email_sender),
+) -> MessageResponse:
+    """Create a 30-min single-use reset token and email it without revealing account existence."""
+    generic_message = (
+        "If an account with that email exists, a password reset link has been sent."
+    )
+    user = db.scalar(
+        select(User).where(User.email == payload.email, User.deleted_at.is_(None))
+    )
+    if user is None or user.status != "active":
+        return MessageResponse(message=generic_message)
+
+    now = datetime.now(timezone.utc)
+    # Invalidate any older unused reset tokens for this user so only the latest link is active
+    db.execute(
+        update(PasswordReset)
+        .where(PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None))
+        .values(used_at=now)
+    )
+
+    raw_token = generate_opaque_token()
+    reset_row = PasswordReset(
+        user_id=user.id,
+        token_hash=hash_token(raw_token),
+        expires_at=now + timedelta(minutes=settings.RESET_TOKEN_EXPIRE_MINUTES),
+    )
+    db.add(reset_row)
+    db.commit()
+
+    reset_link = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?token={raw_token}"
+    try:
+        email_sender(user.email, reset_link, settings)
+    except Exception:
+        # Never leak delivery errors or account existence in the HTTP response
+        logger.exception("Failed to send password reset email.")
+
+    return MessageResponse(message=generic_message)
+
+
+@router.post("/reset-password", response_model=MessageResponse)
+@limiter.limit("5/minute")
+def reset_password(
+    request: Request,
+    payload: ResetPasswordRequest,
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    """Validate single-use reset token, update password, and revoke active refresh sessions."""
+    reset_row = db.scalar(
+        select(PasswordReset).where(PasswordReset.token_hash == hash_token(payload.token))
+    )
+    if reset_row is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset token.",
+        )
+
+    if reset_row.used_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password reset token has already been used.",
+        )
+
+    now = datetime.now(timezone.utc)
+    if as_utc(reset_row.expires_at) <= now:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password reset token has expired.",
+        )
+
+    user = db.scalar(
+        select(User).where(User.id == reset_row.user_id, User.deleted_at.is_(None))
+    )
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset token.",
+        )
+    if user.status != "active":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Account is {user.status}. Cannot reset password.",
+        )
+
+    user.password_hash = hash_password(payload.new_password)
+    reset_row.used_at = now
+    db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    db.commit()
+
+    return MessageResponse(message="Password has been reset successfully. You can now log in.")
+
+
+@router.post("/change-password", response_model=MessageResponse)
+def change_password(
+    payload: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    """Allow an authenticated active user to change their password after verifying the old one."""
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        )
+
+    if payload.new_password == payload.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different from your current password.",
+        )
+
+    current_user.password_hash = hash_password(payload.new_password)
+    db.commit()
+    return MessageResponse(message="Password changed successfully.")
