@@ -296,3 +296,28 @@ def test_smtp_email_builder_uses_starttls(monkeypatch) -> None:
     assert ("starttls", "ok") in sent
     assert ("login", "sender@gmail.com") in sent
     assert ("to", "alice@example.com") in sent
+
+
+def test_brevo_https_api_sender(monkeypatch) -> None:
+    captured: list[dict] = []
+
+    class FakeResponse:
+        def raise_for_status(self) -> None:
+            pass
+
+    def fake_post(url: str, headers: dict, json: dict, timeout: float) -> FakeResponse:
+        captured.append({"url": url, "headers": headers, "json": json, "timeout": timeout})
+        return FakeResponse()
+
+    monkeypatch.setattr("app.core.email.httpx.post", fake_post)
+    cfg = Settings(
+        DATABASE_URL="sqlite://",
+        BREVO_API_KEY="xkeysib-test-key",
+        SMTP_FROM="sender@example.com",
+    )
+    send_password_reset_email("alice@example.com", "https://app.test/reset?token=xyz", cfg)
+    assert len(captured) == 1
+    assert captured[0]["url"] == "https://api.brevo.com/v3/smtp/email"
+    assert captured[0]["headers"]["api-key"] == "xkeysib-test-key"
+    assert captured[0]["json"]["sender"]["email"] == "sender@example.com"
+    assert captured[0]["json"]["to"] == [{"email": "alice@example.com"}]

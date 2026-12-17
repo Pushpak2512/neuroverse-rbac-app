@@ -25,7 +25,7 @@ All authentication, account-status enforcement (`active`, `inactive`, `suspended
 | **Backend** | Python 3.13, FastAPI, Pydantic v2 (`EmailStr`), SlowAPI (rate limiting) |
 | **Database & ORM** | PostgreSQL (hosted on **Neon**), SQLAlchemy 2.x, Alembic migrations, `psycopg[binary]` |
 | **Security & Auth** | Argon2id password hashing (`pwdlib[argon2]`), PyJWT (15-min access JWT in memory), SHA-256 hashed opaque refresh tokens in `HttpOnly` cookies with rotation & reuse detection |
-| **Email** | SMTP (`smtplib`, STARTTLS / SSL) for 30-minute single-use password reset links |
+| **Email** | Brevo HTTPS REST API (`BREVO_API_KEY`, works over port `443` on Render free tier) + SMTP (`smtplib` STARTTLS/SSL for local dev) |
 | **Hosting** | Vercel (frontend + `/api/*` first-party rewrite), Render (FastAPI), Neon (PostgreSQL) |
 
 ---
@@ -55,7 +55,7 @@ neuroverse-rbac-app/
 │   │       ├── deps.py                # get_current_user & require_permission(...)
 │   │       ├── rbac.py                # Anti-escalation & Manager department scope rules
 │   │       └── routes/                # auth, profile, dashboard, users, roles, permissions
-│   └── tests/                         # Pytest suite (25 automated tests)
+│   └── tests/                         # Pytest suite (26 automated tests)
 └── frontend/
     ├── .env.example
     └── src/
@@ -100,7 +100,8 @@ Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `fr
 | `REFRESH_TOKEN_EXPIRE_DAYS` | Refresh cookie lifetime | `7` |
 | `RESET_TOKEN_EXPIRE_MINUTES` | Password reset link lifetime | `30` |
 | `FRONTEND_URL` | Base URL used inside password reset emails | `http://localhost:5173` |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | SMTP settings (Gmail App Password on port `587` or Brevo fallback) | `smtp.gmail.com`, `587` |
+| `BREVO_API_KEY` | Brevo Transactional Email API key (HTTPS port `443`, required on Render free tier where outbound SMTP ports are blocked) | *(optional locally, set on Render)* |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Sender address (`SMTP_FROM`) and local SMTP settings (Gmail App Password on port `587`) | `smtp.gmail.com`, `587` |
 | `SUPER_ADMIN_NAME`, `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` | Initial Super Admin seeded by `app.db.seed` | *(set in `.env`)* |
 | `DEMO_USER_PASSWORD` | Password assigned to seeded demo accounts (`Admin`, `Manager`, `Employee`, `User`) | `DemoUser123!` |
 
@@ -150,7 +151,7 @@ cd backend
 .venv/bin/pytest -v
 ```
 
-Current suite result: **25 passed** covering all 16 Section 8 scenarios (see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)).
+Current suite result: **26 passed** covering all 16 Section 8 scenarios (see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)).
 
 ---
 
@@ -174,7 +175,7 @@ Seeded idempotently by `python -m app.db.seed`:
 2. **Employee dashboard:** Displays the Employee's own profile summary and read-only department peer count.
 3. **Admin scope:** Holds user-management permissions by default (excluding `Super Admin` accounts) and read access to roles/permissions; Super Admin can dynamically grant additional permissions.
 4. **Refresh token persistence:** Added a `refresh_tokens` table storing SHA-256 hashes so logout, password reset, soft deletion, and account suspension invalidate sessions immediately, with rotation & reuse detection.
-5. **Email delivery:** Uses Gmail SMTP (with App Password) for real password-reset email delivery on the deployed app.
+5. **Email delivery:** Render free-tier web services block outbound SMTP ports (`25`, `465`, `587`). Therefore `app/core/email.py` sends via **Brevo's HTTPS REST API** (`443`) when `BREVO_API_KEY` is configured (in production), and falls back to Gmail SMTP (`587`) for local development.
 6. **Permission CRUD protection:** Full CRUD is enabled for custom permissions, while core seeded system roles and system permission codes cannot be renamed or deleted.
 7. **Self-registration & profile:** Newly self-registered users start as `active` with the `User` role; `department` is read-only for users on `/profile`.
 8. **Demo email domain:** Demo seed accounts use `@neuroverse.dev` because Pydantic's `EmailStr` (`email-validator`) rejects reserved `.local` domains.

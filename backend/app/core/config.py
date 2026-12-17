@@ -19,7 +19,8 @@ class Settings(BaseSettings):
 
     FRONTEND_URL: str = "http://localhost:5173"
 
-    # SMTP settings (Gmail App Password or Brevo fallback)
+    # Email settings (Brevo HTTPS API works on Render free tier; SMTP works locally)
+    BREVO_API_KEY: str = ""
     SMTP_HOST: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
     SMTP_USER: str = ""
