@@ -118,6 +118,19 @@ def seed_database(db: Session, settings: Settings) -> SeedResult:
 
     db.flush()
 
+    # Clean up legacy .local demo accounts from M1 (EmailStr rejects .local reserved domains)
+    legacy_emails = [
+        "admin@neuroverse.local",
+        "manager@neuroverse.local",
+        "employee@neuroverse.local",
+        "user@neuroverse.local",
+    ]
+    for legacy_email in legacy_emails:
+        legacy_user = db.scalar(select(User).where(User.email == legacy_email))
+        if legacy_user is not None:
+            db.delete(legacy_user)
+    db.flush()
+
     demo_accounts = [
         (
             settings.SUPER_ADMIN_NAME.strip() or "Super Admin",
@@ -128,28 +141,28 @@ def seed_database(db: Session, settings: Settings) -> SeedResult:
         ),
         (
             "Demo Admin",
-            "admin@neuroverse.local",
+            "admin@neuroverse.dev",
             settings.DEMO_USER_PASSWORD,
             "Admin",
             "Operations",
         ),
         (
             "Demo Manager",
-            "manager@neuroverse.local",
+            "manager@neuroverse.dev",
             settings.DEMO_USER_PASSWORD,
             "Manager",
             "Engineering",
         ),
         (
             "Demo Employee",
-            "employee@neuroverse.local",
+            "employee@neuroverse.dev",
             settings.DEMO_USER_PASSWORD,
             "Employee",
             "Engineering",
         ),
         (
             "Demo User",
-            "user@neuroverse.local",
+            "user@neuroverse.dev",
             settings.DEMO_USER_PASSWORD,
             "User",
             None,

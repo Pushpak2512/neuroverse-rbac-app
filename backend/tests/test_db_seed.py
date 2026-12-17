@@ -50,7 +50,7 @@ def test_seed_requires_env_credentials(db_session: Session) -> None:
 def test_user_status_check_and_unique_email(seeded_db: Session) -> None:
     duplicate = User(
         full_name="Dup User",
-        email="user@neuroverse.local",
+        email="user@neuroverse.dev",
         password_hash=hash_password("DemoUser123!"),
         status="active",
     )

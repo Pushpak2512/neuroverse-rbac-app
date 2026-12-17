@@ -7,12 +7,12 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.core.config import Settings
+import app.models  # noqa: F401
+from app.core.config import Settings, get_settings
 from app.db.base import Base
 from app.db.seed import seed_database
 from app.db.session import get_db
 from app.main import app
-import app.models  # noqa: F401
 
 
 @event.listens_for(Engine, "connect")
@@ -32,7 +32,7 @@ def test_settings() -> Settings:
         JWT_SECRET_KEY="test-only-jwt-secret-key-at-least-32-chars",
         COOKIE_SECURE=False,
         SUPER_ADMIN_NAME="Test Super Admin",
-        SUPER_ADMIN_EMAIL="superadmin@neuroverse.local",
+        SUPER_ADMIN_EMAIL="superadmin@neuroverse.dev",
         SUPER_ADMIN_PASSWORD="SuperSecret123!",
         DEMO_USER_PASSWORD="DemoUser123!",
     )
@@ -63,11 +63,15 @@ def seeded_db(db_session: Session, test_settings: Settings) -> Session:
 
 
 @pytest.fixture()
-def client(db_session: Session) -> Generator[TestClient, None, None]:
+def client(seeded_db: Session, test_settings: Settings) -> Generator[TestClient, None, None]:
     def _override_get_db() -> Generator[Session, None, None]:
-        yield db_session
+        yield seeded_db
+
+    def _override_get_settings() -> Settings:
+        return test_settings
 
     app.dependency_overrides[get_db] = _override_get_db
+    app.dependency_overrides[get_settings] = _override_get_settings
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
