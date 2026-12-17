@@ -324,6 +324,8 @@ def test_brevo_https_api_sender(monkeypatch) -> None:
     assert captured[0]["headers"]["api-key"] == "xkeysib-test-key"
     assert captured[0]["json"]["sender"]["email"] == "sender@example.com"
     assert captured[0]["json"]["to"] == [{"email": "alice@example.com"}]
+    assert "expires in 10 minutes" in captured[0]["json"]["textContent"]
+    assert "expires in 10 minutes" in captured[0]["json"]["htmlContent"]
 
 
 def test_validate_reset_token_endpoint(
@@ -340,6 +342,7 @@ def test_validate_reset_token_endpoint(
     valid_res = client.get(f"/api/auth/reset-password/validate?token={raw_token}")
     assert valid_res.status_code == 200
     assert valid_res.json()["valid"] is True
+    assert 580 <= valid_res.json()["remaining_seconds"] <= 600
 
     # After using token, validate endpoint immediately rejects it as already used
     use_res = client.post(

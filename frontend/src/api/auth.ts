@@ -41,11 +41,16 @@ export function requestPasswordReset(email: string): Promise<MessageResponse> {
   });
 }
 
-export function validatePasswordResetToken(
-  token: string
-): Promise<{ valid: boolean; message: string }> {
+export interface ResetTokenValidation {
+  valid: boolean;
+  message: string;
+  expires_at: string;
+  remaining_seconds: number;
+}
+
+export function validatePasswordResetToken(token: string): Promise<ResetTokenValidation> {
   const qs = new URLSearchParams({ token });
-  return apiRequest<{ valid: boolean; message: string }>(
+  return apiRequest<ResetTokenValidation>(
     `/auth/reset-password/validate?${qs.toString()}`,
     { skipAuth: true }
   );

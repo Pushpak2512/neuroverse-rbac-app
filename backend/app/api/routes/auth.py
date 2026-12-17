@@ -384,8 +384,15 @@ def validate_reset_token(
     db: Session = Depends(get_db),
 ) -> ResetTokenValidationResponse:
     """Pre-validate a password reset token when opening the Reset Password page."""
-    _get_valid_password_reset(db, token)
-    return ResetTokenValidationResponse(valid=True, message="Reset token is valid.")
+    reset_row, _user = _get_valid_password_reset(db, token)
+    expires_utc = as_utc(reset_row.expires_at)
+    remaining = max(0, int((expires_utc - datetime.now(timezone.utc)).total_seconds()))
+    return ResetTokenValidationResponse(
+        valid=True,
+        message="Reset token is valid.",
+        expires_at=expires_utc,
+        remaining_seconds=remaining,
+    )
 
 
 @router.post("/reset-password", response_model=MessageResponse)

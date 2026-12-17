@@ -159,3 +159,5 @@ class ResetTokenValidationResponse(BaseModel):
 
     valid: bool
     message: str
+    expires_at: datetime
+    remaining_seconds: int

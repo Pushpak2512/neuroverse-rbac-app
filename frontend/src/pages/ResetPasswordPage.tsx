@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { KeyRound } from "lucide-react";
+import { Clock, KeyRound } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { confirmPasswordReset, validatePasswordResetToken } from "../api/auth";
 import { ApiError } from "../api/client";
 import PasswordInput from "../components/PasswordInput";
-import { validateStrongPassword } from "../utils/validators";
+import { formatCountdown, validateStrongPassword } from "../utils/validators";
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -25,15 +25,17 @@ export default function ResetPasswordPage() {
 
   const [checkingToken, setCheckingToken] = useState(Boolean(initialToken));
   const [tokenInvalidMessage, setTokenInvalidMessage] = useState<string | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
 
   useEffect(() => {
     if (!initialToken) return;
     let active = true;
     setCheckingToken(true);
     validatePasswordResetToken(initialToken)
-      .then(() => {
+      .then((res) => {
         if (active) {
           setTokenInvalidMessage(null);
+          setRemainingSeconds(res.remaining_seconds);
         }
       })
       .catch((err) => {
@@ -52,6 +54,25 @@ export default function ResetPasswordPage() {
       active = false;
     };
   }, [initialToken]);
+
+  useEffect(() => {
+    if (remainingSeconds === null) return;
+    if (remainingSeconds <= 0) {
+      setTokenInvalidMessage("Password reset token has expired.");
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setRemainingSeconds((prev) => {
+        if (prev === null) return null;
+        if (prev <= 1) {
+          setTokenInvalidMessage("Password reset token has expired.");
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [remainingSeconds]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,7 +125,7 @@ export default function ResetPasswordPage() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-900">Set a new password</h1>
-            <p className="text-xs text-slate-500">Single-use reset verification</p>
+            <p className="text-xs text-slate-500">Single-use 10-minute reset verification</p>
           </div>
         </div>
 
@@ -126,8 +147,20 @@ export default function ResetPasswordPage() {
           </div>
         ) : (
           <>
+            {remainingSeconds !== null && (
+              <div className="mt-5 flex items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-medium text-indigo-800">
+                <span className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 shrink-0" />
+                  Single-use link expires in
+                </span>
+                <span className="font-mono text-sm font-bold">
+                  {formatCountdown(remainingSeconds)}
+                </span>
+              </div>
+            )}
+
             {serverError && (
-              <div className="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+              <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
                 {serverError}
               </div>
             )}
@@ -146,6 +179,9 @@ export default function ResetPasswordPage() {
                     placeholder="Paste reset token from email"
                     className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
                   />
+                  <p className="mt-1 text-xs text-slate-500">
+                    Reset links are single-use and expire 10 minutes after being issued.
+                  </p>
                 </div>
               )}
               {fieldErrors.token && <p className="text-xs text-rose-600">{fieldErrors.token}</p>}

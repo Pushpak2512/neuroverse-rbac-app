@@ -23,3 +23,10 @@ export function validateStrongPassword(password: string): string | null {
   if (!/[^A-Za-z0-9]/.test(password)) return "Include at least one special character.";
   return null;
 }
+
+export function formatCountdown(totalSeconds: number): string {
+  const clamped = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
