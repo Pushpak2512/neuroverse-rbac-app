@@ -7,8 +7,12 @@ import DashboardPage from "./pages/DashboardPage";
 import ForbiddenPage from "./pages/ForbiddenPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import LoginPage from "./pages/LoginPage";
+import PermissionsPage from "./pages/PermissionsPage";
+import ProfilePage from "./pages/ProfilePage";
 import RegisterPage from "./pages/RegisterPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
+import RolesPage from "./pages/RolesPage";
+import UsersPage from "./pages/UsersPage";
 
 function DashboardRedirect() {
   const { user, isLoading, getDefaultDashboardPath } = useAuth();
@@ -20,20 +24,6 @@ function DashboardRedirect() {
     );
   }
   return <Navigate to={getDefaultDashboardPath(user)} replace />;
-}
-
-function M6PlaceholderPage({ title }: { title: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <span className="inline-flex rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-        Authorized Route
-      </span>
-      <h1 className="mt-3 text-xl font-bold text-slate-900">{title}</h1>
-      <p className="mt-1 text-sm text-slate-600">
-        Route guard verified. Full interactive UI for this module will be enabled in Milestone M6.
-      </p>
-    </div>
-  );
 }
 
 export default function App() {
@@ -102,7 +92,7 @@ export default function App() {
                 path="/users"
                 element={
                   <ProtectedRoute requiredPermissions={["users.read"]}>
-                    <M6PlaceholderPage title="User Management" />
+                    <UsersPage />
                   </ProtectedRoute>
                 }
               />
@@ -110,7 +100,7 @@ export default function App() {
                 path="/roles"
                 element={
                   <ProtectedRoute requiredPermissions={["roles.read"]}>
-                    <M6PlaceholderPage title="Role Management" />
+                    <RolesPage />
                   </ProtectedRoute>
                 }
               />
@@ -118,11 +108,11 @@ export default function App() {
                 path="/permissions"
                 element={
                   <ProtectedRoute requiredPermissions={["permissions.read"]}>
-                    <M6PlaceholderPage title="Permission Management" />
+                    <PermissionsPage />
                   </ProtectedRoute>
                 }
               />
-              <Route path="/profile" element={<M6PlaceholderPage title="My Profile" />} />
+              <Route path="/profile" element={<ProfilePage />} />
             </Route>
           </Route>
 

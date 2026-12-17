@@ -44,3 +44,47 @@ export interface DashboardSummary {
   role_breakdown: RoleCountItem[];
   notes: string[];
 }
+
+export interface PermissionItem {
+  id: string;
+  code: string;
+  description: string | null;
+  is_system: boolean;
+  created_at: string;
+}
+
+export interface RoleSummary {
+  id: string;
+  name: string;
+  is_system: boolean;
+}
+
+export interface RoleItem {
+  id: string;
+  name: string;
+  description: string | null;
+  is_system: boolean;
+  permissions: PermissionItem[];
+  user_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UserItem {
+  id: string;
+  full_name: string;
+  email: string;
+  status: AccountStatus;
+  department: string | null;
+  roles: RoleSummary[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
