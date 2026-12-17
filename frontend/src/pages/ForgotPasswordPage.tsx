@@ -49,7 +49,7 @@ export default function ForgotPasswordPage() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-900">Forgot password</h1>
-            <p className="text-xs text-slate-500">We will send a 30-minute single-use link</p>
+            <p className="text-xs text-slate-500">We will send a 10-minute single-use link</p>
           </div>
         </div>
 

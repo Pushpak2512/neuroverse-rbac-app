@@ -55,6 +55,9 @@ def test_scenario_6_forgot_and_reset_password_flow(
     assert reset_row is not None
     assert reset_row.token_hash != raw_token
     assert reset_row.used_at is None
+    assert test_settings.RESET_TOKEN_EXPIRE_MINUTES == 10
+    ttl_seconds = (reset_row.expires_at - reset_row.created_at).total_seconds()
+    assert 590 <= ttl_seconds <= 610
 
     reset_res = client.post(
         "/api/auth/reset-password",

@@ -98,7 +98,7 @@ Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `fr
 | `JWT_SECRET_KEY` | Signing secret for HS256 access tokens (`openssl rand -hex 32`) | *(random 64-char hex)* |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Access JWT lifetime | `15` |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | Refresh cookie lifetime | `7` |
-| `RESET_TOKEN_EXPIRE_MINUTES` | Password reset link lifetime | `30` |
+| `RESET_TOKEN_EXPIRE_MINUTES` | Password reset link lifetime | `10` |
 | `FRONTEND_URL` | Base URL used inside password reset emails | `http://localhost:5173` |
 | `BREVO_API_KEY` | Brevo Transactional Email API key (HTTPS port `443`, required on Render free tier where outbound SMTP ports are blocked) | *(optional locally, set on Render)* |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Sender address (`SMTP_FROM`) and local SMTP settings (Gmail App Password on port `587`) | `smtp.gmail.com`, `587` |

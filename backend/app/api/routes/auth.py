@@ -291,7 +291,7 @@ def forgot_password(
     settings: Settings = Depends(get_settings),
     email_sender: EmailSender = Depends(get_email_sender),
 ) -> MessageResponse:
-    """Create a 30-min single-use reset token and email it without revealing account existence."""
+    """Create a 10-min single-use reset token and email it without revealing account existence."""
     generic_message = (
         "If an account with that email exists, a password reset link has been sent."
     )
