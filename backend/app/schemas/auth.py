@@ -152,3 +152,10 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserMeResponse
+
+
+class ResetTokenValidationResponse(BaseModel):
+    """Response indicating whether a password reset token is still valid."""
+
+    valid: bool
+    message: str

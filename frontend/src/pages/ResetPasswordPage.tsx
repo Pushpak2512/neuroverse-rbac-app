@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyRound } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
-import { confirmPasswordReset } from "../api/auth";
+import { confirmPasswordReset, validatePasswordResetToken } from "../api/auth";
 import { ApiError } from "../api/client";
 import PasswordInput from "../components/PasswordInput";
 import { validateStrongPassword } from "../utils/validators";
@@ -22,6 +22,36 @@ export default function ResetPasswordPage() {
   }>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const [checkingToken, setCheckingToken] = useState(Boolean(initialToken));
+  const [tokenInvalidMessage, setTokenInvalidMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!initialToken) return;
+    let active = true;
+    setCheckingToken(true);
+    validatePasswordResetToken(initialToken)
+      .then(() => {
+        if (active) {
+          setTokenInvalidMessage(null);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setTokenInvalidMessage(
+            err instanceof ApiError
+              ? err.detail
+              : "Unable to validate reset link. Please request a new one."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setCheckingToken(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialToken]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,59 +108,79 @@ export default function ResetPasswordPage() {
           </div>
         </div>
 
-        {serverError && (
-          <div className="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
-            {serverError}
+        {checkingToken ? (
+          <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600">
+            Validating reset link...
           </div>
-        )}
-
-        <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
-          {!initialToken && (
-            <div>
-              <label htmlFor="token" className="block text-sm font-medium text-slate-700">
-                Reset token
-              </label>
-              <input
-                id="token"
-                type="text"
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
-                placeholder="Paste reset token from email"
-                className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
-              />
+        ) : tokenInvalidMessage ? (
+          <div className="mt-6 space-y-4">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              {tokenInvalidMessage}
             </div>
-          )}
-          {fieldErrors.token && <p className="text-xs text-rose-600">{fieldErrors.token}</p>}
+            <Link
+              to="/forgot-password"
+              className="block w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-indigo-500"
+            >
+              Request a New Reset Link
+            </Link>
+          </div>
+        ) : (
+          <>
+            {serverError && (
+              <div className="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
+                {serverError}
+              </div>
+            )}
 
-          <PasswordInput
-            id="newPassword"
-            label="New password"
-            value={newPassword}
-            onChange={setNewPassword}
-            autoComplete="new-password"
-            error={fieldErrors.newPassword}
-          />
-          <p className="text-xs text-slate-500">
-            At least 8 characters with uppercase, lowercase, number, and special character.
-          </p>
+            <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+              {!initialToken && (
+                <div>
+                  <label htmlFor="token" className="block text-sm font-medium text-slate-700">
+                    Reset token
+                  </label>
+                  <input
+                    id="token"
+                    type="text"
+                    value={token}
+                    onChange={(e) => setToken(e.target.value)}
+                    placeholder="Paste reset token from email"
+                    className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+                  />
+                </div>
+              )}
+              {fieldErrors.token && <p className="text-xs text-rose-600">{fieldErrors.token}</p>}
 
-          <PasswordInput
-            id="confirmPassword"
-            label="Confirm new password"
-            value={confirmPassword}
-            onChange={setConfirmPassword}
-            autoComplete="new-password"
-            error={fieldErrors.confirmPassword}
-          />
+              <PasswordInput
+                id="newPassword"
+                label="New password"
+                value={newPassword}
+                onChange={setNewPassword}
+                autoComplete="new-password"
+                error={fieldErrors.newPassword}
+              />
+              <p className="text-xs text-slate-500">
+                At least 8 characters with uppercase, lowercase, number, and special character.
+              </p>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {submitting ? "Updating password..." : "Reset Password"}
-          </button>
-        </form>
+              <PasswordInput
+                id="confirmPassword"
+                label="Confirm new password"
+                value={confirmPassword}
+                onChange={setConfirmPassword}
+                autoComplete="new-password"
+                error={fieldErrors.confirmPassword}
+              />
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {submitting ? "Updating password..." : "Reset Password"}
+              </button>
+            </form>
+          </>
+        )}
 
         <p className="mt-6 text-center text-sm text-slate-600">
           Need a fresh link?{" "}

@@ -321,3 +321,48 @@ def test_brevo_https_api_sender(monkeypatch) -> None:
     assert captured[0]["headers"]["api-key"] == "xkeysib-test-key"
     assert captured[0]["json"]["sender"]["email"] == "sender@example.com"
     assert captured[0]["json"]["to"] == [{"email": "alice@example.com"}]
+
+
+def test_validate_reset_token_endpoint(
+    client: TestClient,
+    seeded_db: Session,
+    captured_emails: list[tuple[str, str]],
+) -> None:
+    assert client.get("/api/auth/reset-password/validate?token=").status_code == 400
+    assert client.get("/api/auth/reset-password/validate?token=bad-token").status_code == 400
+
+    client.post("/api/auth/forgot-password", json={"email": "user@neuroverse.dev"})
+    raw_token = _extract_token(captured_emails[0][1])
+
+    valid_res = client.get(f"/api/auth/reset-password/validate?token={raw_token}")
+    assert valid_res.status_code == 200
+    assert valid_res.json()["valid"] is True
+
+    # After using token, validate endpoint immediately rejects it as already used
+    use_res = client.post(
+        "/api/auth/reset-password",
+        json={
+            "token": raw_token,
+            "new_password": "ResetCheckPassword1!",
+            "confirm_password": "ResetCheckPassword1!",
+        },
+    )
+    assert use_res.status_code == 200
+
+    used_check = client.get(f"/api/auth/reset-password/validate?token={raw_token}")
+    assert used_check.status_code == 400
+    assert "already been used" in used_check.json()["detail"].lower()
+
+    # Expired token fails pre-validation too
+    client.post("/api/auth/forgot-password", json={"email": "user@neuroverse.dev"})
+    raw_token_2 = _extract_token(captured_emails[1][1])
+    row = seeded_db.scalar(
+        select(PasswordReset).where(PasswordReset.token_hash == hash_token(raw_token_2))
+    )
+    assert row is not None
+    row.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    seeded_db.commit()
+
+    expired_check = client.get(f"/api/auth/reset-password/validate?token={raw_token_2}")
+    assert expired_check.status_code == 400
+    assert "expired" in expired_check.json()["detail"].lower()

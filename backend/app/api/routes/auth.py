@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -29,6 +29,7 @@ from app.schemas.auth import (
     RegisterRequest,
     RegisterResponse,
     ResetPasswordRequest,
+    ResetTokenValidationResponse,
     TokenResponse,
     UserMeResponse,
 )
@@ -327,16 +328,17 @@ def forgot_password(
     return MessageResponse(message=generic_message)
 
 
-@router.post("/reset-password", response_model=MessageResponse)
-@limiter.limit("5/minute")
-def reset_password(
-    request: Request,
-    payload: ResetPasswordRequest,
-    db: Session = Depends(get_db),
-) -> MessageResponse:
-    """Validate single-use reset token, update password, and revoke active refresh sessions."""
+def _get_valid_password_reset(db: Session, raw_token: str) -> tuple[PasswordReset, User]:
+    """Validate a raw password-reset token and return its active DB row and user."""
+    cleaned = raw_token.strip()
+    if not cleaned:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Reset token is missing.",
+        )
+
     reset_row = db.scalar(
-        select(PasswordReset).where(PasswordReset.token_hash == hash_token(payload.token))
+        select(PasswordReset).where(PasswordReset.token_hash == hash_token(cleaned))
     )
     if reset_row is None:
         raise HTTPException(
@@ -370,6 +372,32 @@ def reset_password(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Account is {user.status}. Cannot reset password.",
         )
+
+    return reset_row, user
+
+
+@router.get("/reset-password/validate", response_model=ResetTokenValidationResponse)
+@limiter.limit("20/minute")
+def validate_reset_token(
+    request: Request,
+    token: str = Query(default="", max_length=256),
+    db: Session = Depends(get_db),
+) -> ResetTokenValidationResponse:
+    """Pre-validate a password reset token when opening the Reset Password page."""
+    _get_valid_password_reset(db, token)
+    return ResetTokenValidationResponse(valid=True, message="Reset token is valid.")
+
+
+@router.post("/reset-password", response_model=MessageResponse)
+@limiter.limit("5/minute")
+def reset_password(
+    request: Request,
+    payload: ResetPasswordRequest,
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    """Validate single-use reset token, update password, and revoke active refresh sessions."""
+    reset_row, user = _get_valid_password_reset(db, payload.token)
+    now = datetime.now(timezone.utc)
 
     user.password_hash = hash_password(payload.new_password)
     reset_row.used_at = now

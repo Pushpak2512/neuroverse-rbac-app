@@ -1,7 +1,7 @@
 # Test Results
 
 **Run Date:** 2026-12-18 01:48 IST  
-**Backend Suite:** `cd backend && .venv/bin/pytest -v` → **26 passed** in `3.65s` (isolated SQLite DB with `PRAGMA foreign_keys=ON` and injected test settings/email spy)  
+**Backend Suite:** `cd backend && .venv/bin/pytest -v` → **27 passed** in `3.72s` (isolated SQLite DB with `PRAGMA foreign_keys=ON` and injected test settings/email spy)  
 **Frontend Build:** `npm --prefix frontend run build` (`tsc -b && vite build`) → **Passed** (`0` TypeScript errors, `1.09s`)
 
 ---
@@ -16,7 +16,7 @@
 | **4** | Reject invalid credentials | `tests/test_auth.py::test_scenario_4_reject_invalid_credentials_generically` (identical `401` message for wrong password & unknown email) | **Passed** |
 | **5** | Handle invalid form inputs on client and server | `tests/test_auth.py::test_scenario_5_reject_invalid_registration_inputs` (`422` weak password, mismatch, bad email) + `src/utils/validators.ts` client validation | **Passed** |
 | **6** | Complete the forgot-password and reset-password flow | `tests/test_password_reset.py::test_scenario_6_forgot_and_reset_password_flow` + `test_smtp_email_builder_uses_starttls` + `test_brevo_https_api_sender` + `ForgotPasswordPage.tsx` / `ResetPasswordPage.tsx` | **Passed** |
-| **7** | Reject expired or reused password reset tokens | `tests/test_password_reset.py::test_scenario_7_reject_expired_invalid_and_reused_reset_tokens` (`400` on invalid, superseded, reused, and expired tokens) | **Passed** |
+| **7** | Reject expired or reused password reset tokens | `tests/test_password_reset.py::test_scenario_7_reject_expired_invalid_and_reused_reset_tokens` + `test_validate_reset_token_endpoint` (`400` on invalid, superseded, reused, and expired tokens both on load and submit) | **Passed** |
 | **8** | Maintain the session after refreshing or reopening the browser | `tests/test_auth.py::test_scenario_8_refresh_restores_session_and_rotates_token` (`HttpOnly` cookie rotation & reuse detection) + `AuthContext.tsx` startup `/api/auth/refresh` | **Passed** |
 | **9** | Prevent unauthenticated users from accessing protected pages and APIs | `tests/test_auth.py::test_scenario_9_unauthenticated_access_returns_401` & `test_rbac.py::test_scenario_10_and_11_role_access_matrix_and_401_403` + `ProtectedRoute.tsx` (`/login` redirect) | **Passed** |
 | **10** | Verify each role can access only its permitted pages and APIs | `tests/test_rbac.py::test_scenario_10_and_11_role_access_matrix_and_401_403` across all 5 roles + `AppLayout.tsx` / `ProtectedRoute.tsx` / `/403` | **Passed** |

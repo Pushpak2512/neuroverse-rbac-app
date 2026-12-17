@@ -41,6 +41,16 @@ export function requestPasswordReset(email: string): Promise<MessageResponse> {
   });
 }
 
+export function validatePasswordResetToken(
+  token: string
+): Promise<{ valid: boolean; message: string }> {
+  const qs = new URLSearchParams({ token });
+  return apiRequest<{ valid: boolean; message: string }>(
+    `/auth/reset-password/validate?${qs.toString()}`,
+    { skipAuth: true }
+  );
+}
+
 export function confirmPasswordReset(payload: {
   token: string;
   new_password: string;
