@@ -3,6 +3,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi.errors import RateLimitExceeded
 
 from app.api.routes.auth import router as auth_router
+from app.api.routes.dashboard import router as dashboard_router
+from app.api.routes.permissions import router as permissions_router
+from app.api.routes.profile import router as profile_router
+from app.api.routes.roles import router as roles_router
+from app.api.routes.users import router as users_router
 from app.core.config import get_settings
 from app.core.rate_limit import limiter, rate_limit_exceeded_handler
 
@@ -28,6 +33,11 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(profile_router)
+app.include_router(dashboard_router)
+app.include_router(users_router)
+app.include_router(roles_router)
+app.include_router(permissions_router)
 
 
 @app.get("/api/health", tags=["Health"])
