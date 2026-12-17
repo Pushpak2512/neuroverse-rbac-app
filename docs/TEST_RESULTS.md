@@ -40,3 +40,20 @@
 | `tests/test_password_reset.py::test_rate_limiting_on_login_and_password_reset` | `slowapi` `429` enforcement on `/login` (10/min), `/forgot-password` (5/min), `/reset-password` (5/min) | **Passed** |
 | `tests/test_password_reset.py::test_suspended_user_forgot_password_reveals_nothing` | Uniform `200` response & 0 emails sent for suspended users | **Passed** |
 | `tests/test_auth.py::test_expired_refresh_token_is_rejected` | Expired `refresh_tokens` row rejected with `401` | **Passed** |
+
+---
+
+## Live Production Verification (`https://neuroverse-rbac-app.vercel.app`)
+
+Verified live through the Vercel `/api/*` rewrite to Render (`neuroverse-rbac-api`) and Neon `production` database on **2026-12-18**:
+
+- `GET /` and `GET /login` → `200 OK`
+- `GET /api/health` → `200 OK` (`{"status":"ok","service":"neuroverse-rbac-api","environment":"production"}`)
+- `GET /api/openapi.json` → `200 OK`
+- `GET /api/users` (unauthenticated) → `401 Unauthorized`
+- `POST /api/auth/login` (invalid password) → `401 Unauthorized`
+- **Super Admin**: login `200`, `21` permissions loaded, `/api/dashboard/summary` → `200 (Super Admin)`, `/api/permissions` → `200`, logout → `200`
+- **Admin** (`admin@neuroverse.dev`): login `200`, `/api/dashboard/summary` → `200 (Admin)`, `/api/users` → `200`, `/api/roles` → `200`, `/api/auth/refresh` (first-party `HttpOnly` cookie) → `200`, logout → `200`
+- **Manager** (`manager@neuroverse.dev`): login `200`, `/api/dashboard/summary` → `200 (Manager)`, `/api/users` → `200`, `/api/roles` → `403`, `/api/auth/refresh` → `200`, logout → `200`
+- **Employee** (`employee@neuroverse.dev`): login `200`, `/api/dashboard/summary` → `200 (Employee)`, `/api/users` → `403`, `/api/roles` → `403`, `/api/auth/refresh` → `200`, logout → `200`
+- **User** (`user@neuroverse.dev`): login `200`, `/api/dashboard/summary` → `200 (User)`, `/api/users` → `403`, `/api/roles` → `403`, `/api/auth/refresh` → `200`, logout → `200`
