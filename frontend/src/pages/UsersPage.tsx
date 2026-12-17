@@ -46,6 +46,8 @@ export default function UsersPage() {
 
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [departmentInput, setDepartmentInput] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<AccountStatus | "">("");
   const [roleFilter, setRoleFilter] = useState("");
 
@@ -92,14 +94,15 @@ export default function UsersPage() {
     !(currentUser?.roles.includes("Super Admin") ?? false) &&
     !(currentUser?.roles.includes("Admin") ?? false);
 
-  // Debounce search input
+  // Debounce search & department filter inputs
   useEffect(() => {
     const timer = setTimeout(() => {
       setPage(1);
       setSearch(searchInput);
+      setDepartmentFilter(departmentInput);
     }, 250);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, departmentInput]);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -110,6 +113,7 @@ export default function UsersPage() {
         search,
         status: statusFilter,
         role: roleFilter,
+        department: callerIsManagerOnly ? "" : departmentFilter,
       });
       setUsers(data.items);
       setTotal(data.total);
@@ -122,7 +126,7 @@ export default function UsersPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, statusFilter, roleFilter]);
+  }, [page, search, statusFilter, roleFilter, departmentFilter, callerIsManagerOnly]);
 
   useEffect(() => {
     loadUsers();
@@ -354,7 +358,11 @@ export default function UsersPage() {
       )}
 
       {/* Search & Filters */}
-      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-3">
+      <div
+        className={`grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ${
+          callerIsManagerOnly ? "sm:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4"
+        }`}
+      >
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -365,6 +373,17 @@ export default function UsersPage() {
             className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
           />
         </div>
+
+        {!callerIsManagerOnly && (
+          <input
+            type="text"
+            aria-label="Filter by department"
+            value={departmentInput}
+            onChange={(e) => setDepartmentInput(e.target.value)}
+            placeholder="Filter by department..."
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+          />
+        )}
 
         <select
           aria-label="Filter by status"

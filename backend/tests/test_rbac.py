@@ -92,11 +92,16 @@ def test_scenario_12_user_crud_filters_status_and_soft_delete(
     assert create_res.status_code == 201
     created_id = create_res.json()["id"]
 
-    # Search, filter & paginate
+    # Search, filter & paginate (including case-insensitive department filter)
     search_res = client.get("/api/users?search=worker&page=1&page_size=5", headers=admin_headers)
     assert search_res.status_code == 200
     assert search_res.json()["total"] == 1
     assert search_res.json()["items"][0]["department"] == "Sales"
+
+    dept_res = client.get("/api/users?department=sal", headers=admin_headers)
+    assert dept_res.status_code == 200
+    assert dept_res.json()["total"] == 1
+    assert dept_res.json()["items"][0]["email"] == "worker@neuroverse.dev"
 
     # Detail & Update
     detail_res = client.get(f"/api/users/{created_id}", headers=admin_headers)

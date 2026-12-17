@@ -133,7 +133,7 @@ def list_users(
         filters.append(User.department == current_user.department)
         filters.append(~User.roles.any(Role.name.in_(ELEVATED_ROLES)))
     elif department is not None and department.strip():
-        filters.append(User.department == department.strip())
+        filters.append(User.department.ilike(f"%{department.strip()}%"))
 
     if search is not None and search.strip():
         term = f"%{search.strip()}%"
