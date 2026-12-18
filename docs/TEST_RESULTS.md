@@ -6,7 +6,7 @@
 
 ---
 
-## Mapping of Section 8 Testing Scenarios (`TASK_SPEC.md`)
+## Authentication & RBAC Testing Scenarios
 
 | No. | Scenario | Automated Test / Verification | Result |
 |---|---|---|---|

@@ -37,9 +37,8 @@ neuroverse-rbac-app/
 ├── vercel.json                        # Proxies /api/* to Render so refresh cookies are first-party
 ├── docs/
 │   ├── ER_DIAGRAM.md                  # Mermaid ER diagram & database constraints
-│   ├── TEST_RESULTS.md                # All 16 Section 8 scenarios mapped to pytest & UI checks
-│   ├── DEMO_NOTES.md                  # Milestone summaries & interview Q&A prep
-│   └── screenshots/                   # Screenshots checklist & captures
+│   ├── TEST_RESULTS.md                # Authentication & RBAC test scenarios and results
+│   └── screenshots/                   # Screenshots of major application modules
 ├── backend/
 │   ├── .env.example
 │   ├── requirements.txt               # Pinned Python dependencies
@@ -55,7 +54,7 @@ neuroverse-rbac-app/
 │   │       ├── deps.py                # get_current_user & require_permission(...)
 │   │       ├── rbac.py                # Anti-escalation & Manager department scope rules
 │   │       └── routes/                # auth, profile, dashboard, users, roles, permissions
-│   └── tests/                         # Pytest suite (26 automated tests)
+│   └── tests/                         # Pytest suite (27 automated tests)
 └── frontend/
     ├── .env.example
     └── src/
@@ -151,7 +150,7 @@ cd backend
 .venv/bin/pytest -v
 ```
 
-Current suite result: **26 passed** covering all 16 Section 8 scenarios (see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)).
+Current suite result: **27 passed** covering all 16 authentication & RBAC scenarios (see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)).
 
 ---
 
@@ -186,5 +185,4 @@ Seeded idempotently by `python -m app.db.seed`:
 
 - [Database ER Diagram](docs/ER_DIAGRAM.md)
 - [Test Results (All 16 Scenarios)](docs/TEST_RESULTS.md)
-- [Demo Prep Notes & Interview Q&A](docs/DEMO_NOTES.md)
-- [Screenshots Checklist](docs/screenshots/README.md)
+- [Application Screenshots](docs/screenshots/README.md)
